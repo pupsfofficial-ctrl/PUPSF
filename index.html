@@ -101,8 +101,12 @@ const makeStore=()=>({
     return{
       add:async data=>{const nr=ref.push();await nr.set(data);return nr},
       onSnapshot(onNext,onErr){
+        let last="";
         const cb=snap=>{
           const val=snap.val()||{};
+          const raw=JSON.stringify(val);
+          if(raw===last)return;
+          last=raw;
           const docs=Object.entries(val).map(([id,d])=>({...d,id}));
           onNext({docs});
         };
@@ -118,7 +122,6 @@ let W=[],T=[],S=[],A={},PH={},tab="lb",wk=0,all=false,dirty=false,CF={},role=nul
 let me={w:"",n:"",fp:""};
 const saveMe=()=>{try{localStorage.setItem("td_me",JSON.stringify(me))}catch(e){}};
 const WINGS=["President","General Secretary","Vice President (External)","Vice-President (Internal)","Public Relation","Event Management","Documentation","Creative & IT","Communication","Treasurer"];
-const wo=n=>{const i=WINGS.indexOf(n);return i<0?99:i};
 const wingOpts=()=>allWings().map(w=>[w.id,w.name]);
 const wn=id=>id==="all"?"All wings":(W.find(w=>w.id===id)||{}).name||WINGS.find(n=>slug(n)===id)||"?";
 const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"x";
@@ -244,7 +247,7 @@ function editCard(t){const c=h("div","card t"),ti=h("input"),di=h("textarea"),ws
  c.append(h("h2",null,"Task edit koro"),ti,di,h("div","f",ws,h("span","sub","Points"),pi,h("span","sub","Deadline"),de),h("div","f",sv,cx),h("div","sub","Age approve hoye gewa task er point bodlabe na, shudhu notun approve er point bodlabe."));return c}
 function av(wid,name,sz){const id=wid+"__"+slug(name),e=h("span","av"),z=sz||36;e.style.width=e.style.height=z+"px";e.style.fontSize=(z*0.4)+"px";
  if(PH[id]){const i=h("img");i.src=PH[id];i.alt=name;e.append(i)}else e.textContent=(String(name).trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("")||"?").toUpperCase();return e}
-function shrink(f){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(new Error("read"));r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error("img"));im.onload=()=>{const S=200,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);res(c.toDataURL("image/jpeg",0.8))};im.src=r.result};r.readAsDataURL(f)})}
+function shrink(f){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(new Error("read"));r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error("img"));im.onload=()=>{const S=160,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);res(c.toDataURL("image/jpeg",0.7))};im.src=r.result};r.readAsDataURL(f)})}
 function photoBtn(id){const w=h("span"),fi=h("input"),b=h("button","tb",PH[id]?"Change photo":"Add photo");fi.type="file";fi.accept="image/*";fi.hidden=true;b.onclick=()=>fi.click();
  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const d=await shrink(f);await db.doc("photos/"+id).set({d});msg("Photo save hoyeche.",true)}catch(e){msg("Photo save hoy nai.",false)}};
  w.append(b,fi);if(PH[id]){const x=h("button","tb","Remove");x.onclick=()=>run(db.doc("photos/"+id).delete(),"Photo remove hoyeche");w.append(x)}return w}
@@ -269,7 +272,7 @@ const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const RSA={name:"RSA-OAEP",hash:"SHA-256"};
 async function encPw(pw){const k=await crypto.subtle.importKey("spki",unb64(CF.pub.k),RSA,false,["encrypt"]);return b64(await crypto.subtle.encrypt({name:"RSA-OAEP"},k,new TextEncoder().encode(pw)))}
-async function decAll(){if(!PRIV)return;const o={};for(const id in PLC){try{o[id]=new TextDecoder().decode(await crypto.subtle.decrypt({name:"RSA-OAEP"},PRIV,unb64(PLC[id])))}catch(e){}}PL=o;rr()}
+async function decAll(){if(!PRIV)return;const o={};for(const id in PLC){try{o[id]=new TextDecoder().decode(await crypto.subtle.decrypt({name:"RSA-OAEP"},PRIV,unb64(PLC[id])))}catch(e){}}PL=o;rr(true)}
 async function ensureKey(){if(!adm()||CF.pub||keyBusy)return;keyBusy=true;try{const kp=await crypto.subtle.generateKey({name:"RSA-OAEP",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["encrypt","decrypt"]);
  const pub=b64(await crypto.subtle.exportKey("spki",kp.publicKey)),pr=b64(await crypto.subtle.exportKey("pkcs8",kp.privateKey));
  await db.doc("keys/priv").set({k:pr});await db.doc("config/pub").set({k:pub})}catch(e){}keyBusy=false}
@@ -312,7 +315,7 @@ function loginView(){
  fc.append(fn,p1,p2,h("div","f",fb),h("div","sub","Ekbar set korle ar nijey bodlate parbe na. Admin password dekhte ar bodlate pare."));
  const bk=h("button","lk","Login e fire jao");bk.onclick=()=>{fc.hidden=true;c.hidden=false;ni.focus()};fc.append(bk);fc.hidden=true;
  const ac=h("div","card",h("h2",null,"Admin login")),ap=h("input"),ab=h("button","btn","Admin Login");ap.type="password";ap.placeholder="Admin password";wide(ap);
- const ago=async()=>{ab.disabled=true;try{if(await hashPw(ap.value,CF.admin.salt)===CF.admin.hash){unlock("admin",CF.admin.hash);return}msg("Admin password thik na.",false)}catch(e){msg("Login hoy nai.",false)}ab.disabled=false};
+ const ago=async()=>{ab.disabled=true;try{if(CF.admin&&await hashPw(ap.value,CF.admin.salt)===CF.admin.hash){unlock("admin",CF.admin.hash);return}msg("Admin password thik na.",false)}catch(e){msg("Login hoy nai: "+(e&&e.message||""),false)}ab.disabled=false};
  ab.onclick=ago;ap.onkeydown=e=>{if(e.key==="Enter")ago()};ac.append(ap,h("div","f",ab));
  $("main").replaceChildren(c,fc,ac);ni.focus()}
 function setupView(){
@@ -347,19 +350,23 @@ function viewMembers(){
   hd.onclick=()=>{o=!o;OPEN[key]=o;body.hidden=!o};c.append(hd,body);b.append(c)});
  return b}
 function render(){
- const tabs=[["lb","Leaderboard"],["tasks","All tasks"],adm()?["members","Member work"]:["mine","My work"]];if(adm())tabs.push(["admin","Admin"+(pendList().length?" ("+pendList().length+")":"")]);
- $("tabs").replaceChildren(...tabs.map(([k,n])=>{const x=h("button","tb"+(tab===k?" on":""),n);x.onclick=()=>{tab=k;rr(true)};return x}));{const lo=h("button","tb","Logout");lo.onclick=()=>logout();$("tabs").append(lo)}
- if(tab==="admin"&&!adm())tab="lb";if(tab==="mine"&&adm())tab="members";if(tab==="members"&&!adm())tab="lb";
- $("main").replaceChildren(({lb:viewLB,tasks:viewTasks,mine:viewMine,members:viewMembers,admin:viewAdmin})[tab]());
+ try{
+  const tabs=[["lb","Leaderboard"],["tasks","All tasks"],adm()?["members","Member work"]:["mine","My work"]];if(adm())tabs.push(["admin","Admin"+(pendList().length?" ("+pendList().length+")":"")]);
+  $("tabs").replaceChildren(...tabs.map(([k,n])=>{const x=h("button","tb"+(tab===k?" on":""),n);x.onclick=()=>{tab=k;rr(true)};return x}));{const lo=h("button","tb","Logout");lo.onclick=()=>logout();$("tabs").append(lo)}
+  if(tab==="admin"&&!adm())tab="lb";if(tab==="mine"&&adm())tab="members";if(tab==="members"&&!adm())tab="lb";
+  const fn=({lb:viewLB,tasks:viewTasks,mine:viewMine,members:viewMembers,admin:viewAdmin})[tab]||viewLB;
+  $("main").replaceChildren(fn());
+ }catch(e){
+  $("main").replaceChildren(h("div","card",h("h2",null,"Render error"),h("div","sub",(e&&e.message)||"UI render korte problem hoyeche.")));
+ }
 }
 function rr(f){const a=document.activeElement;if(!f&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$("main").contains(a)){dirty=true;return}dirty=false;if(rtdb&&role)render()}
 document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty)rr()},250));
 function sub(col,fn){db.collection(col).onSnapshot(s=>{fn(s.docs.map(d=>({id:d.id,...d.data()})));rr()},e=>msg("Data load hoy nai: "+((e&&e.message)||""),false))}
 (async()=>{
- let cfgOk=false,mpwOk=false;
  db.collection("config").onSnapshot(sn=>{CF={};sn.docs.forEach(d=>CF[d.id]=d.data());cfgOk=true;sortW();
   if(role==="admin"&&(!CF.admin||CF.admin.hash!==AUTH.fp)){logout("Password bodle geche, abar login koro.");return}
-  if(!role&&mpwOk)gate();ensureKey();rr()},e=>msg("Config load hoy nai.",false));
+  if(!role&&mpwOk)gate();ensureKey();rr()},e=>msg("Config load hoy nai: "+((e&&e.message)||""),false));
  sub("wings",x=>{W=x;sortW()});
  sub("mpw",x=>{MP={};x.forEach(d=>MP[d.id]=d);mpwOk=true;
   if(role==="member"){const d=MP[me.w+"__"+slug(me.n)];if(!d||d.hash!==AUTH.fp){logout("Password bodle geche, abar login koro.");return}}
