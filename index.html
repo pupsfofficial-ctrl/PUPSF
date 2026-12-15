@@ -280,7 +280,7 @@ function loginView(){
  $("main").replaceChildren(c,fc,ac);ni.focus()}
 function setupView(){
  const c=h("div","card",h("h2",null,"Admin password setup (prothom bar)"),a=h("input"),a2=h("input"),bt=h("button","btn","Save password");
- a.type="password";a2.type="password";a.placeholder="Admin password (kombesh 4 character)";a2.placeholder="Password abar likho";a.style.width=a2.style.width="100%";a.style.marginBottom="8px";
+ a.type="password";a2.type="password";a.placeholder="Admin password (kombesh 4 character)";a.placeholder="Password abar likho";a.style.width=a2.style.width="100%";a.style.marginBottom="8px";
  bt.onclick=async()=>{if(a.value.length<4||a.value!==a2.value){msg("Password kombesh 4 character ar dui ta same hote hobe.",false);return}
   try{await db.doc("config/admin").set(await mkPw(a.value));msg("Admin password set hoyeche, ekhon Admin login koro.",true)}catch(e){msg("Save hoy nai (Editor access lagbe).",false)}};
  c.append(a,a2,h("div","f",bt),h("div","sub","Member ra nijer nam diye login korbe ar prothom bar nijer password nijei set korbe."));
